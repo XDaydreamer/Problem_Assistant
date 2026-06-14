@@ -1,0 +1,33 @@
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# ── 虚拟环境 ──
+.venv/
+venv/
+env/
+
+# ── IDE ──
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── 运行时数据 ──
+quiz.db
+uploads/
+
+# ── 题库文件 ──
+*.docx
+
+# ── 包管理 ──
+uv.lock
+Pipfile.lock
+poetry.lock
+
+# ── 系统 ──
+.DS_Store
+Thumbs.db

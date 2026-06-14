@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>刷题助手</title>
+<style>
+  :root {
+    --bg: #f5f5f5;
+    --card-bg: #ffffff;
+    --text: #333;
+    --text-secondary: #666;
+    --border: #e0e0e0;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-light: #eef2ff;
+    --success: #16a34a;
+    --success-bg: #f0fdf4;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --warning: #d97706;
+    --warning-bg: #fffbeb;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── 顶部导航 ── */
+  .navbar {
+    background: var(--card-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .navbar .logo { font-size: 20px; font-weight: 700; color: var(--primary); white-space: nowrap; }
+  .navbar select {
+    flex: 1; max-width: 280px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; background: var(--bg); cursor: pointer;
+  }
+  .navbar .spacer { flex: 1; }
+  .btn {
+    padding: 8px 18px; border: none; border-radius: 8px;
+    font-size: 14px; cursor: pointer; font-weight: 500;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { background: var(--bg); }
+  .btn-danger { background: #fff; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger-bg); }
+  .btn-sm { padding: 5px 12px; font-size: 13px; }
+  .btn-lg { padding: 12px 32px; font-size: 16px; }
+
+  /* ── 主区域 ── */
+  .main { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+
+  /* ── 主页：模式卡片 ── */
+  .home-title { text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 28px; }
+  .mode-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 600px) { .mode-cards { grid-template-columns: 1fr; } }
+
+  .mode-card {
+    background: var(--card-bg); border: 2px solid var(--border);
+    border-radius: var(--radius); padding: 28px 20px;
+    text-align: center; cursor: pointer; transition: all 0.2s;
+  }
+  .mode-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(79,70,229,0.1); }
+  .mode-card .icon { font-size: 40px; margin-bottom: 12px; }
+  .mode-card .title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .mode-card .desc { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+  .mode-card .count { margin-top: 10px; font-size: 12px; color: var(--primary); font-weight: 500; }
+
+  .mode-card.disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+
+  /* ── 答题视图 ── */
+  .quiz-header {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .quiz-header .mode-label {
+    font-weight: 700; font-size: 14px;
+    padding: 4px 12px; border-radius: 20px;
+  }
+  .label-quiz  { background: #eef2ff; color: #4f46e5; }
+  .label-wrong { background: #fef3c7; color: #d97706; }
+  .label-full { background: #f0fdf4; color: #16a34a; }
+
+  .quiz-header .back-btn { margin-left: auto; }
+
+  .progress-wrap {
+    background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;
+  }
+  .progress-text { font-size: 14px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .progress-text .remain { color: var(--text-secondary); }
+  .progress-bar {
+    height: 8px; background: var(--border); border-radius: 4px; overflow: hidden;
+  }
+  .progress-bar .fill {
+    height: 100%; background: var(--primary); border-radius: 4px; transition: width 0.3s;
+  }
+
+  /* ── 题目卡片 ── */
+  .card {
+    background: var(--card-bg); border-radius: var(--radius);
+    padding: 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+  }
+  .question-meta { display: flex; gap: 12px; margin-bottom: 20px; font-size: 13px; color: var(--text-secondary); }
+  .question-meta .badge {
+    padding: 3px 10px; border-radius: 20px; font-weight: 500; font-size: 12px;
+  }
+  .badge-choice { background: #eef2ff; color: #4f46e5; }
+  .badge-tf    { background: #fef3c7; color: #d97706; }
+  .question-text { font-size: 18px; line-height: 1.7; margin-bottom: 24px; font-weight: 500; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+
+  .option-btn {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 18px; border: 2px solid var(--border);
+    border-radius: 10px; background: var(--card-bg);
+    cursor: pointer; font-size: 15px; text-align: left;
+    transition: all 0.12s; line-height: 1.5;
+  }
+  .option-btn:hover:not(.disabled) { border-color: var(--primary); background: #f8f7ff; }
+  .option-btn .label {
+    flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--bg); display: flex; align-items: center;
+    justify-content: center; font-weight: 700; font-size: 14px;
+  }
+  .option-btn.correct { border-color: var(--success); background: var(--success-bg); }
+  .option-btn.correct .label { background: var(--success); color: #fff; }
+  .option-btn.wrong { border-color: var(--danger); background: var(--danger-bg); }
+  .option-btn.wrong .label { background: var(--danger); color: #fff; }
+  .option-btn.disabled { pointer-events: none; opacity: 0.75; }
+  .option-btn.correct.disabled { opacity: 0.9; }
+
+  .explanation-box {
+    margin-top: 20px; padding: 16px 20px; border-radius: 10px;
+    font-size: 14px; line-height: 1.6; display: none;
+  }
+  .explanation-box.show { display: block; }
+  .explanation-box.correct-box { background: var(--success-bg); border: 1px solid #bbf7d0; }
+  .explanation-box.wrong-box   { background: var(--danger-bg);  border: 1px solid #fecaca; }
+  .explanation-box .result-icon { font-size: 20px; margin-bottom: 4px; }
+
+  .quiz-actions { margin-top: 24px; display: flex; gap: 10px; justify-content: center; }
+
+  /* ── 弹窗 ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--card-bg); border-radius: var(--radius);
+    padding: 28px; width: 90%; max-width: 480px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15); max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { margin-bottom: 16px; font-size: 18px; }
+  .modal .actions { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+
+  /* ── 总结弹窗 ── */
+  .summary-stats {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px;
+  }
+  .summary-stats .stat {
+    text-align: center; padding: 20px; border-radius: 10px;
+  }
+  .summary-stats .stat .num { font-size: 32px; font-weight: 700; }
+  .summary-stats .stat .lbl { font-size: 13px; margin-top: 4px; }
+  .stat-correct { background: var(--success-bg); }
+  .stat-correct .num { color: var(--success); }
+  .stat-accuracy { background: var(--primary-light); }
+  .stat-accuracy .num { color: var(--primary); }
+
+  /* ── 统计弹窗 ── */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;
+  }
+  .stat-item {
+    text-align: center; padding: 16px; background: var(--bg); border-radius: 10px;
+  }
+  .stat-item .num { font-size: 28px; font-weight: 700; color: var(--primary); }
+  .stat-item .lbl { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+  .wrong-list { max-height: 240px; overflow-y: auto; }
+  .wrong-item {
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+    font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  }
+  .wrong-item:hover { background: var(--bg); }
+  .wrong-item .ans { color: var(--success); font-weight: 600; margin-left: auto; white-space: nowrap; }
+
+  .wrong-detail {
+    display: none; padding: 12px 16px; background: var(--bg);
+    border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.7;
+  }
+  .wrong-detail.open { display: block; }
+  .wrong-detail .opt { margin-left: 12px; color: var(--text-secondary); }
+  .wrong-detail .correct-ans { color: var(--success); font-weight: 600; }
+  .wrong-detail .explain { margin-top: 6px; color: var(--text-secondary); font-size: 13px; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 10px 24px; background: #333; color: #fff; border-radius: 8px;
+    font-size: 14px; z-index: 999; opacity: 0; transition: opacity 0.3s;
+  }
+  .toast.show { opacity: 1; }
+
+  .modal input[type="file"] {
+    display: block; width: 100%; padding: 12px;
+    border: 2px dashed var(--border); border-radius: 8px;
+    margin-bottom: 16px; cursor: pointer;
+  }
+  .modal .msg { margin-top: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<nav class="navbar">
+  <span class="logo">📝 刷题助手</span>
+  <select id="setSelect" onchange="onSetChange()">
+    <option value="">全部题库</option>
+  </select>
+  <div class="spacer"></div>
+  <button class="btn btn-outline btn-sm" onclick="openStats()">📊 统计</button>
+  <button class="btn btn-primary" onclick="openUpload()">📤 上传题库</button>
+</nav>
+
+<!-- 主容器 -->
+<div class="main" id="mainArea"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- 上传弹窗 -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal">
+    <h3>📤 上传题库</h3>
+    <p style="color:var(--text-secondary);font-size:14px;margin-bottom:12px">
+      支持 .docx 格式的 Word 文档<br>
+      题目格式：数字编号 + A.B.C.D. 选项 + 答案段落
+    </p>
+    <input type="file" id="fileInput" accept=".docx">
+    <div class="actions">
+      <button class="btn btn-outline" onclick="closeUpload()">取消</button>
+      <button class="btn btn-primary" id="btnUpload" onclick="doUpload()">上传并解析</button>
+    </div>
+    <div class="msg" id="uploadMsg"></div>
+  </div>
+</div>
+
+<!-- 统计弹窗 -->
+<div class="modal-overlay" id="statsModal">
+  <div class="modal" style="max-width:540px">
+    <h3>📊 答题统计</h3>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="num" id="statTotal">0</div>
+        <div class="lbl">答题次数</div>
+      </div>
+      <div class="stat-item">
+        <div class="num" id="statAccuracy">0%</div>
+        <div class="lbl">正确率</div>
+      </div>
+      <div class="stat-item">
+        <div class="num" id="statWrong">0</div>
+        <div class="lbl">错题数量</div>
+      </div>
+    </div>
+    <h4 style="margin-bottom:8px">🔴 错题本</h4>
+    <div class="wrong-list" id="wrongList">
+      <div style="color:var(--text-secondary);text-align:center;padding:20px">暂无错题</div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-outline" onclick="closeStats()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 续刷弹窗 -->
+<div class="modal-overlay" id="resumeModal">
+  <div class="modal" style="text-align:center">
+    <h3>继续上次进度</h3>
+    <p style="color:var(--text-secondary);margin-bottom:20px" id="resumeMsg"></p>
+    <div class="actions">
+      <button class="btn btn-outline" onclick="resumeRestart()">重新开始</button>
+      <button class="btn btn-primary" onclick="resumeContinue()">继续刷题</button>
+    </div>
+  </div>
+</div>
+
+<!-- 成绩总结弹窗 -->
+<div class="modal-overlay" id="summaryModal">
+  <div class="modal" style="text-align:center">
+    <h3 id="summaryTitle">测试完成！</h3>
+    <div class="summary-stats">
+      <div class="stat stat-correct">
+        <div class="num" id="sumCorrect">0</div>
+        <div class="lbl">答对</div>
+      </div>
+      <div class="stat stat-accuracy">
+        <div class="num" id="sumAccuracy">0%</div>
+        <div class="lbl">正确率</div>
+      </div>
+    </div>
+    <p style="color:var(--text-secondary)" id="sumDetail"></p>
+    <div class="actions">
+      <button class="btn btn-outline" onclick="backToHome()">返回主页</button>
+      <button class="btn btn-primary" id="sumRetryBtn" onclick="retryQuiz()">再来一次</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ──────────────────────────────────────────────
+// 全局状态
+// ──────────────────────────────────────────────
+let currentSession = null;  // { id, mode, total }
+let currentQuestion = null;
+let answered = false;
+let pendingResume = null;   // 续刷信息暂存
+let currentMode = null;     // 'quiz' | 'wrong' | 'full'
+let wrongPool = [];         // 错题模式题目池
+let wrongCorrectCount = 0;  // 错题模式本轮正确数
+let wrongTotalInitial = 0;  // 错题模式初始错题数
+
+// ──────────────────────────────────────────────
+// 初始化
+// ──────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadSets().then(() => renderHome());
+});
+
+async function loadSets() {
+  const resp = await fetch('/api/sets');
+  const sets = await resp.json();
+  const sel = document.getElementById('setSelect');
+  sel.innerHTML = '<option value="">全部题库</option>';
+  sets.forEach(s => {
+    sel.innerHTML += `<option value="${s.id}">${s.name} (${s.question_count}Q)</option>`;
+  });
+  return sets;
+}
+
+function getSetId() {
+  return document.getElementById('setSelect').value || null;
+}
+
+function onSetChange() {
+  if (currentMode) {
+    exitSession().then(() => { currentMode = null; renderHome(); });
+  } else {
+    renderHome();
+  }
+}
+
+// ──────────────────────────────────────────────
+// 主页视图
+// ──────────────────────────────────────────────
+function renderHome() {
+  currentMode = null;
+  currentSession = null;
+  const setId = getSetId();
+  const main = document.getElementById('mainArea');
+
+  if (!setId) {
+    main.innerHTML = `
+      <div class="empty-state">
+        <div class="icon">📂</div>
+        <p>请先选择或上传题库</p>
+        <button class="btn btn-primary" style="margin-top:16px" onclick="openUpload()">📤 上传 Word 题库</button>
+      </div>`;
+    return;
+  }
+
+  // 获取错题数量
+  fetch(`/api/wrong-questions?set_id=${setId}`).then(r => r.json()).then(wrongs => {
+    document.getElementById('wrongCount').textContent = wrongs.length + ' Q';
+    if (wrongs.length === 0) {
+      document.getElementById('cardWrong').classList.add('disabled');
+    } else {
+      document.getElementById('cardWrong').classList.remove('disabled');
+    }
+  });
+
+  // 获取题目总数
+  const sel = document.getElementById('setSelect');
+  const optText = sel.options[sel.selectedIndex].text;
+  const totalMatch = optText.match(/\((\d+)Q\)/);
+  const total = totalMatch ? totalMatch[1] : '?';
+
+  main.innerHTML = `
+    <div class="home-title">选择刷题模式</div>
+    <div class="mode-cards">
+      <div class="mode-card" onclick="startQuiz('quiz')">
+        <div class="icon">📝</div>
+        <div class="title">小测</div>
+        <div class="desc">从题库随机抽取<br>30道题目</div>
+        <div class="count">最多 30 题</div>
+      </div>
+      <div class="mode-card" id="cardWrong" onclick="startQuiz('wrong')">
+        <div class="icon">🔴</div>
+        <div class="title">错题测试</div>
+        <div class="desc">反复练习直到<br>全部答对</div>
+        <div class="count" id="wrongCount">... 题</div>
+      </div>
+      <div class="mode-card" onclick="startQuiz('full')">
+        <div class="icon">📚</div>
+        <div class="title">全面测试</div>
+        <div class="desc">刷完全部题目<br>支持断点续刷</div>
+        <div class="count">${total} 题</div>
+      </div>
+    </div>`;
+}
+
+// ──────────────────────────────────────────────
+// 开始刷题
+// ──────────────────────────────────────────────
+async function startQuiz(mode) {
+  const setId = getSetId();
+  if (!setId) { showToast('请先选择题库'); return; }
+
+  currentMode = mode;
+
+  // --- 错题模式：客户端管理题目池 ---
+  if (mode === 'wrong') {
+    const resp = await fetch(`/api/wrong-questions?set_id=${setId}`);
+    const questions = await resp.json();
+    if (questions.length === 0) { showToast('还没有错题，先去刷题吧～'); renderHome(); return; }
+
+    // 随机打乱
+    shuffleArray(questions);
+    wrongPool = questions;
+    wrongCorrectCount = 0;
+    wrongTotalInitial = questions.length;
+    currentSession = null;  // 错题模式不用 session
+
+    renderWrongQuizView();
+    return;
+  }
+
+  // --- 全面测试：先检查续刷 ---
+  if (mode === 'full') {
+    const resp = await fetch(`/api/session/resume?set_id=${setId}&mode=full`);
+    const data = await resp.json();
+    if (data.has_pending) {
+      pendingResume = data;
+      document.getElementById('resumeMsg').textContent =
+        `检测到上次未完成的进度：已完成 ${data.completed_count} / ${data.total} 题，是否继续？`;
+      document.getElementById('resumeModal').classList.add('active');
+      return;
+    }
+  }
+
+  await doStartQuiz(mode, false);
+}
+
+async function doStartQuiz(mode, forceRestart) {
+  const setId = getSetId();
+  const resp = await fetch('/api/session/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ set_id: parseInt(setId), mode, force_restart: forceRestart }),
+  });
+  const data = await resp.json();
+  if (data.error) { showToast(data.error); renderHome(); return; }
+
+  currentSession = { id: data.session_id, mode: mode, total: data.progress.total };
+  renderQuizView(data);
+}
+
+function resumeContinue() {
+  document.getElementById('resumeModal').classList.remove('active');
+  doStartQuiz('full', false);
+}
+
+function resumeRestart() {
+  document.getElementById('resumeModal').classList.remove('active');
+  doStartQuiz('full', true);
+}
+
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+// ──────────────────────────────────────────────
+// 错题模式专用 —— 渲染视图
+// ──────────────────────────────────────────────
+function renderWrongQuizView() {
+  if (wrongPool.length === 0) {
+    // 全部清除！
+    showWrongSummary();
+    return;
+  }
+
+  currentQuestion = wrongPool[0];
+  answered = false;
+
+  const remain = wrongPool.length;
+  const done = wrongCorrectCount;
+  const pct = wrongTotalInitial > 0 ? Math.round(done / wrongTotalInitial * 100) : 0;
+
+  const main = document.getElementById('mainArea');
+  main.innerHTML = `
+    <div class="quiz-header">
+      <span class="mode-label label-wrong">错题测试</span>
+      <span style="font-size:14px;color:var(--text-secondary)">剩余: ${remain} 题</span>
+      <button class="btn btn-danger btn-sm back-btn" onclick="exitWrongQuiz()">退出</button>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-text">
+        <span>已通过: ${done} / ${wrongTotalInitial} 道错题</span>
+        <span class="remain">剩余: ${remain} 题</span>
+      </div>
+      <div class="progress-bar">
+        <div class="fill" style="width:${pct}%"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="question-meta">
+        <span class="badge ${currentQuestion.type === 'choice' ? 'badge-choice' : 'badge-tf'}">${currentQuestion.type === 'choice' ? '选择题' : '判断题'}</span>
+        <span>${currentQuestion.set_name || ''}</span>
+      </div>
+      <div class="question-text" id="questionText"></div>
+      <div class="options" id="optionsArea"></div>
+      <div class="explanation-box" id="explanationBox">
+        <div class="result-icon" id="resultIcon"></div>
+        <div id="explanationText"></div>
+      </div>
+      <div class="quiz-actions">
+        <button class="btn btn-primary btn-lg" id="btnNext" onclick="nextWrongQuestion()" style="display:none">下一题</button>
+      </div>
+    </div>`;
+
+  fillQuestionContent();
+}
+
+function fillQuestionContent() {
+  document.getElementById('questionText').textContent = currentQuestion.question_text;
+  const opts = document.getElementById('optionsArea');
+  opts.innerHTML = '';
+  if (currentQuestion.type === 'choice') {
+    ['A','B','C','D'].forEach(l => {
+      const text = currentQuestion['option_' + l.toLowerCase()];
+      if (!text) return;
+      opts.innerHTML += `<div class="option-btn" data-answer="${l}" onclick="selectWrongAnswer('${l}', this)">
+        <span class="label">${l}</span><span>${escapeHtml(text)}</span></div>`;
+    });
+  } else {
+    opts.innerHTML = `
+      <div class="option-btn" data-answer="正确" onclick="selectWrongAnswer('正确', this)">
+        <span class="label">✓</span><span>正确</span></div>
+      <div class="option-btn" data-answer="错误" onclick="selectWrongAnswer('错误', this)">
+        <span class="label">✗</span><span>错误</span></div>`;
+  }
+}
+
+async function selectWrongAnswer(answer, el) {
+  if (answered) return;
+  answered = true;
+
+  document.querySelectorAll('.option-btn').forEach(b => b.classList.add('disabled'));
+
+  const resp = await fetch('/api/answer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question_id: currentQuestion.id, answer: answer }),
+  });
+  const result = await resp.json();
+  const isCorrect = result.is_correct;
+
+  // 高亮
+  document.querySelectorAll('.option-btn').forEach(b => {
+    if (b.dataset.answer === result.correct_answer) b.classList.add('correct');
+  });
+  if (!isCorrect && el) el.classList.add('wrong');
+
+  // 解析
+  const box = document.getElementById('explanationBox');
+  const icon = document.getElementById('resultIcon');
+  const text = document.getElementById('explanationText');
+  if (isCorrect) {
+    box.className = 'explanation-box correct-box show';
+    icon.textContent = '✅ 回答正确！';
+    text.textContent = result.explanation || '';
+  } else {
+    box.className = 'explanation-box wrong-box show';
+    icon.textContent = '❌ 回答错误';
+    text.textContent = `正确答案：${result.correct_answer}` + (result.explanation ? ' —— ' + result.explanation : '');
+  }
+
+  // 存下本轮对错，供 next 使用
+  currentQuestion._lastResult = isCorrect;
+
+  document.getElementById('btnNext').style.display = 'inline-block';
+}
+
+function nextWrongQuestion() {
+  const isCorrect = currentQuestion._lastResult;
+  wrongPool.shift();  // 移除当前题
+
+  if (isCorrect) {
+    wrongCorrectCount++;
+  } else {
+    // 答错放回池尾
+    wrongPool.push(currentQuestion);
+  }
+
+  renderWrongQuizView();
+}
+
+function showWrongSummary() {
+  document.getElementById('summaryTitle').textContent = '🎉 错题全部清除！';
+  document.getElementById('sumCorrect').textContent = wrongCorrectCount;
+  document.getElementById('sumAccuracy').textContent = '100%';
+  document.getElementById('sumDetail').textContent =
+    `已清除全部 ${wrongTotalInitial} 道错题，本轮正确答题 ${wrongCorrectCount} 次`;
+  document.getElementById('sumRetryBtn').style.display = 'none';
+  document.getElementById('summaryModal').classList.add('active');
+}
+
+async function exitWrongQuiz() {
+  wrongPool = [];
+  wrongCorrectCount = 0;
+  currentMode = null;
+  renderHome();
+}
+
+// ──────────────────────────────────────────────
+// 答题视图 (小测/全面测试用)
+// ──────────────────────────────────────────────
+function renderQuizView(data) {
+  currentQuestion = data.question;
+  answered = false;
+
+  const modeLabels = { quiz: ['小测', 'label-quiz'], wrong: ['错题测试', 'label-wrong'], full: ['全面测试', 'label-full'] };
+  const [label, cls] = modeLabels[currentMode] || ['', ''];
+
+  const p = data.progress;
+  const pct = Math.round((p.current - 1) / p.total * 100);
+
+  // 错题模式显示剩余数
+  let remainText = '';
+  if (currentMode === 'wrong') {
+    const remain = p.total - p.correct_count;
+    remainText = `<span class="remain">剩余错题: ${remain} 题</span>`;
+  }
+
+  const main = document.getElementById('mainArea');
+  main.innerHTML = `
+    <div class="quiz-header">
+      <span class="mode-label ${cls}">${label}</span>
+      <span style="font-size:14px;color:var(--text-secondary)">第 ${p.current} / ${p.total} 题</span>
+      <button class="btn btn-danger btn-sm back-btn" onclick="exitQuiz()">退出</button>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-text">
+        <span>已完成: ${p.current - 1} / ${p.total} 题</span>
+        ${remainText}
+      </div>
+      <div class="progress-bar">
+        <div class="fill" style="width:${pct}%"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="question-meta">
+        <span class="badge ${currentQuestion.type === 'choice' ? 'badge-choice' : 'badge-tf'}">${currentQuestion.type === 'choice' ? '选择题' : '判断题'}</span>
+        <span>${currentQuestion.set_name || ''}</span>
+      </div>
+      <div class="question-text" id="questionText"></div>
+      <div class="options" id="optionsArea"></div>
+      <div class="explanation-box" id="explanationBox">
+        <div class="result-icon" id="resultIcon"></div>
+        <div id="explanationText"></div>
+      </div>
+      <div class="quiz-actions">
+        <button class="btn btn-primary btn-lg" id="btnNext" onclick="nextQuestion()" style="display:none">下一题</button>
+      </div>
+    </div>`;
+
+  // 填充题目
+  document.getElementById('questionText').textContent = currentQuestion.question_text;
+  const opts = document.getElementById('optionsArea');
+  if (currentQuestion.type === 'choice') {
+    ['A','B','C','D'].forEach(l => {
+      const text = currentQuestion['option_' + l.toLowerCase()];
+      if (!text) return;
+      opts.innerHTML += `<div class="option-btn" data-answer="${l}" onclick="selectAnswer('${l}', this)">
+        <span class="label">${l}</span><span>${text}</span></div>`;
+    });
+  } else {
+    opts.innerHTML = `
+      <div class="option-btn" data-answer="正确" onclick="selectAnswer('正确', this)">
+        <span class="label">✓</span><span>正确</span></div>
+      <div class="option-btn" data-answer="错误" onclick="selectAnswer('错误', this)">
+        <span class="label">✗</span><span>错误</span></div>`;
+  }
+}
+
+// ──────────────────────────────────────────────
+// 选择答案
+// ──────────────────────────────────────────────
+async function selectAnswer(answer, el) {
+  if (answered) return;
+  answered = true;
+
+  document.querySelectorAll('.option-btn').forEach(b => b.classList.add('disabled'));
+
+  const resp = await fetch('/api/session/answer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      session_id: currentSession.id,
+      question_id: currentQuestion.id,
+      answer: answer,
+    }),
+  });
+  const result = await resp.json();
+
+  // 高亮
+  document.querySelectorAll('.option-btn').forEach(b => {
+    if (b.dataset.answer === result.correct_answer) b.classList.add('correct');
+  });
+  if (!result.is_correct && el) el.classList.add('wrong');
+
+  // 解析
+  const box = document.getElementById('explanationBox');
+  const icon = document.getElementById('resultIcon');
+  const text = document.getElementById('explanationText');
+  if (result.is_correct) {
+    box.className = 'explanation-box correct-box show';
+    icon.textContent = '✅ 回答正确！';
+    text.textContent = result.explanation || '';
+  } else {
+    box.className = 'explanation-box wrong-box show';
+    icon.textContent = '❌ 回答错误';
+    text.textContent = `正确答案：${result.correct_answer}` + (result.explanation ? ' —— ' + result.explanation : '');
+  }
+
+  document.getElementById('btnNext').style.display = 'inline-block';
+}
+
+// ──────────────────────────────────────────────
+// 下一题
+// ──────────────────────────────────────────────
+async function nextQuestion() {
+  const resp = await fetch(`/api/session/next?session_id=${currentSession.id}`);
+  const data = await resp.json();
+
+  if (data.finished) {
+    // 全部完成
+    complete_session_status();
+    showSummary(data.summary);
+    return;
+  }
+
+  if (data.question) {
+    currentSession.total = data.progress.total;
+    renderQuizView({ question: data.question, progress: data.progress });
+  }
+}
+
+function complete_session_status() {
+  // 标记session完成（服务端已完成，这里只清理本地）
+  currentSession = null;
+}
+
+// ──────────────────────────────────────────────
+// 退出刷题
+// ──────────────────────────────────────────────
+async function exitQuiz() {
+  if (currentMode === 'wrong') {
+    exitWrongQuiz();
+    return;
+  }
+  if (currentSession) {
+    await fetch('/api/session/exit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: currentSession.id }),
+    });
+  }
+  currentSession = null;
+  currentMode = null;
+  renderHome();
+}
+
+async function exitSession() {
+  if (currentSession) {
+    await fetch('/api/session/exit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: currentSession.id }),
+    });
+    currentSession = null;
+  }
+}
+
+// ──────────────────────────────────────────────
+// 成绩总结弹窗
+// ──────────────────────────────────────────────
+function showSummary(summary) {
+  document.getElementById('sumCorrect').textContent = summary.correct;
+  document.getElementById('sumAccuracy').textContent = summary.accuracy + '%';
+  const wrong = summary.total - summary.correct;
+  document.getElementById('sumDetail').textContent =
+    `共 ${summary.total} 题，答对 ${summary.correct} 题，答错 ${wrong} 题`;
+
+  const modeLabels = { quiz: '小测完成！', wrong: '错题全部清除！', full: '全面测试完成！' };
+  document.getElementById('summaryTitle').textContent = modeLabels[currentMode] || '测试完成！';
+
+  const retryBtn = document.getElementById('sumRetryBtn');
+  if (currentMode === 'wrong' && wrong === 0) {
+    retryBtn.textContent = '再来一次';
+    retryBtn.style.display = 'inline-block';
+  } else {
+    retryBtn.style.display = 'inline-block';
+  }
+
+  document.getElementById('summaryModal').classList.add('active');
+}
+
+function backToHome() {
+  document.getElementById('summaryModal').classList.remove('active');
+  currentMode = null;
+  renderHome();
+}
+
+async function retryQuiz() {
+  document.getElementById('summaryModal').classList.remove('active');
+  if (currentMode === 'wrong') {
+    await startQuiz('wrong');
+  } else {
+    await doStartQuiz(currentMode, true);
+  }
+}
+
+// ──────────────────────────────────────────────
+// 上传
+// ──────────────────────────────────────────────
+function openUpload() {
+  document.getElementById('uploadModal').classList.add('active');
+  document.getElementById('uploadMsg').textContent = '';
+  document.getElementById('fileInput').value = '';
+}
+function closeUpload() { document.getElementById('uploadModal').classList.remove('active'); }
+
+async function doUpload() {
+  const fileInput = document.getElementById('fileInput');
+  const file = fileInput.files[0];
+  if (!file) { document.getElementById('uploadMsg').innerHTML = '<span style="color:red">请选择文件</span>'; return; }
+
+  const btn = document.getElementById('btnUpload');
+  btn.disabled = true; btn.textContent = '解析中...';
+  const msg = document.getElementById('uploadMsg'); msg.textContent = '';
+
+  const formData = new FormData(); formData.append('file', file);
+  try {
+    const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+    const data = await resp.json();
+    if (data.ok) {
+      msg.innerHTML = `<span style="color:#16a34a">✅ 导入成功！共 ${data.total} 题（选择题 ${data.choice_count} + 判断题 ${data.true_false_count}）</span>`;
+      setTimeout(async () => { closeUpload(); await loadSets(); renderHome(); }, 800);
+    } else {
+      msg.innerHTML = `<span style="color:#dc2626">${data.error}</span>`;
+    }
+  } catch (e) {
+    msg.innerHTML = `<span style="color:#dc2626">上传失败: ${e.message}</span>`;
+  } finally {
+    btn.disabled = false; btn.textContent = '上传并解析';
+  }
+}
+
+// ──────────────────────────────────────────────
+// 统计弹窗 + 错题详情
+// ──────────────────────────────────────────────
+async function openStats() {
+  document.getElementById('statsModal').classList.add('active');
+  const setId = getSetId();
+  let url = '/api/stats'; if (setId) url += '?set_id=' + setId;
+  const resp = await fetch(url);
+  const stats = await resp.json();
+  document.getElementById('statTotal').textContent = stats.total_answers;
+  document.getElementById('statAccuracy').textContent = stats.accuracy + '%';
+  document.getElementById('statWrong').textContent = stats.wrong_question_count;
+
+  let wrongUrl = '/api/wrong-questions';
+  if (setId) wrongUrl += '?set_id=' + setId;
+  const wResp = await fetch(wrongUrl);
+  const wrongs = await wResp.json();
+
+  const list = document.getElementById('wrongList');
+  if (wrongs.length === 0) {
+    list.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:20px">🎉 暂无错题</div>';
+  } else {
+    list.innerHTML = wrongs.map((w, i) => `
+      <div>
+        <div class="wrong-item" onclick="toggleWrongDetail(${i}, this)" data-idx="${i}">
+          <span>[${w.type === 'choice' ? '选择' : '判断'}]</span>
+          <span>${escapeHtml(w.question_text).substring(0, 45)}...</span>
+          <span class="ans">答案: ${w.correct_answer}</span>
+        </div>
+        <div class="wrong-detail" id="wrongDetail${i}">
+          <div><strong>题目：</strong> ${escapeHtml(w.question_text)}</div>
+          ${w.type === 'choice' ? renderOptionsHtml(w) : ''}
+          <div style="margin-top:6px"><span class="correct-ans">正确答案：${w.correct_answer}</span></div>
+          ${w.explanation ? `<div class="explain">解析：${escapeHtml(w.explanation)}</div>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+function renderOptionsHtml(w) {
+  const labels = ['A', 'B', 'C', 'D'];
+  return labels.map(l => {
+    const key = 'option_' + l.toLowerCase();
+    if (!w[key]) return '';
+    return `<div class="opt">${l}. ${escapeHtml(w[key])}</div>`;
+  }).join('');
+}
+
+function toggleWrongDetail(idx, el) {
+  const detail = document.getElementById('wrongDetail' + idx);
+  detail.classList.toggle('open');
+}
+
+function closeStats() { document.getElementById('statsModal').classList.remove('active'); }
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ──────────────────────────────────────────────
+// Toast
+// ──────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+</script>
+</body>
+</html>
